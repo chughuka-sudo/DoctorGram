@@ -8941,6 +8941,11 @@ public class Theme {
     }
 
     public static int getColor(int key, ResourcesProvider provider) {
+        if (org.telegram.ui.DoctorGramAppearance.isAmoledEnabled()) {
+            String colorName = ThemeColors.getStringName(key);
+            if (org.telegram.ui.DoctorGramAppearance.isAmoledBackgroundColorKey(colorName)) return Color.BLACK;
+            if (org.telegram.ui.DoctorGramAppearance.isAmoledTextColorKey(colorName)) return Color.WHITE;
+        }
         if (key == key_divider && !resolvingDividerColor && ExteraConfig.getDividerStyle() != DividerStyle.LINE) {
             return 0x00ffffff;
         }
@@ -8969,6 +8974,11 @@ public class Theme {
     }
 
     public static int getColor(int key, boolean[] isDefault, boolean ignoreAnimation) {
+        if (org.telegram.ui.DoctorGramAppearance.isAmoledEnabled()) {
+            String colorName = ThemeColors.getStringName(key);
+            if (org.telegram.ui.DoctorGramAppearance.isAmoledBackgroundColorKey(colorName)) return Color.BLACK;
+            if (org.telegram.ui.DoctorGramAppearance.isAmoledTextColorKey(colorName)) return Color.WHITE;
+        }
         if (SharedConfig.compactMode) {
             // compact mode swaps some message colors for its own keys, see getCompactColor
             final Integer compactColor = getCompactColor(key, null);
@@ -9819,6 +9829,7 @@ public class Theme {
     }
 
     public static Drawable getThemedWallpaper(boolean thumb, View ownerView) {
+        if (org.telegram.ui.DoctorGramAppearance.isAmoledEnabled()) return new ColorDrawable(Color.BLACK);
         int backgroundColor = currentColors.get(key_chat_wallpaper);
         File file = null;
         int offset = 0;

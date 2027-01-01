@@ -99,6 +99,7 @@ import org.telegram.tgnet.tl.TL_iv;
 import org.telegram.tgnet.tl.TL_stories;
 import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.DrGramOutline;
 import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.Adapters.DialogsAdapter;
 import org.telegram.ui.AvatarSpan;
@@ -4162,6 +4163,12 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
     private int archiveFadeGradientDrawableColor;
 
     @SuppressLint("DrawAllocation")
+    @Override
+    protected void dispatchDraw(@NonNull Canvas canvas) {
+        super.dispatchDraw(canvas);
+        DrGramOutline.drawSurfaceOutline(canvas, getMeasuredWidth(), getMeasuredHeight(), dp(12), 1f);
+    }
+
     @Override
     protected void onDraw(Canvas canvas) {
         if (currentDialogId == 0 && customDialog == null) {

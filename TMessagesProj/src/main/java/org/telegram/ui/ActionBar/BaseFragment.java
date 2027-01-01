@@ -773,6 +773,7 @@ public abstract class BaseFragment {
     @CallSuper
     public void onResume() {
         isPaused = false;
+        if (fragmentView != null) org.telegram.ui.DrGramOutline.onFragmentVisible(fragmentView);
         if (actionBar != null) {
             actionBar.onResume();
         }

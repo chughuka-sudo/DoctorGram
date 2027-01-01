@@ -263,4 +263,7 @@
     <string name="RemindTodayAt">\'Отправить сегодня в\' HH:mm</string>
     <string name="RemindDayAt">\'Отправить\' d MMM \'в\' HH:mm</string>
     <string name="RemindDayYearAt">\'Напомнить\' d MMM yyyy \'в\' HH:mm</string>
+    <string name="DoctorGramWhiteOutline">Белые обводки</string>
+    <string name="DoctorGramAmoled">AMOLED-тема</string>
+    <string name="DoctorGramAppearanceInfo">Чёрный фон интерфейса и белый текст. Обводка отображается вокруг поддерживаемых элементов и пузырей сообщений.</string>
 </resources>

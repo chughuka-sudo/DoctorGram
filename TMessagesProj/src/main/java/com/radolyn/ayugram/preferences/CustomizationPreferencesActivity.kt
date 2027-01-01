@@ -86,7 +86,9 @@ class CustomizationPreferencesActivity : BasePreferencesActivity() {
         KEEP_ALIVE,
         LOCAL_PREMIUM,
         DISPLAY_GHOST_STATUS,
-        DISABLE_ADS;
+        DISABLE_ADS,
+        DOCTORGRAM_OUTLINE,
+        DOCTORGRAM_AMOLED;
 
         val id: Int = ordinal + 1
     }
@@ -161,6 +163,9 @@ class CustomizationPreferencesActivity : BasePreferencesActivity() {
 
     override fun fillItems(items: ArrayList<UItem>, adapter: UniversalAdapter) {
         items.add(UItem.asHeader(getString(R.string.CategoryCustomization)))
+        items.add(uCheck(ItemId.DOCTORGRAM_OUTLINE, getString(R.string.DoctorGramWhiteOutline), org.telegram.ui.DrGramOutline.isEnabled(), linkAlias = "doctorGramWhiteOutline"))
+        items.add(uCheck(ItemId.DOCTORGRAM_AMOLED, getString(R.string.DoctorGramAmoled), org.telegram.ui.DoctorGramAppearance.isAmoledEnabled(), linkAlias = "doctorGramAmoled"))
+        items.add(UItem.asShadow(getString(R.string.DoctorGramAppearanceInfo)))
         if (deletedMessagesCell == null)
             deletedMessagesCell = DeletedMessagesCell(context)
         items.add(UItem.asCustom(ItemId.MESSAGES_PREVIEW.id, deletedMessagesCell))
@@ -294,6 +299,8 @@ class CustomizationPreferencesActivity : BasePreferencesActivity() {
                 NotificationCenter.getInstance(UserConfig.selectedAccount).postNotificationName(NotificationCenter.currentUserPremiumStatusChanged)
             }
             ItemId.DISABLE_ADS -> toggleBooleanSettingAndRefresh(item) { disableAds = it }
+            ItemId.DOCTORGRAM_OUTLINE -> toggleBooleanSettingAndRefresh(item) { org.telegram.ui.DrGramOutline.setEnabled(it) }
+            ItemId.DOCTORGRAM_AMOLED -> toggleBooleanSettingAndRefresh(item) { org.telegram.ui.DoctorGramAppearance.setAmoledEnabled(it) }
             else -> {}
         }
     }
