@@ -1,40 +1,23 @@
-name: DoctorGram APK
+name: DoctorGram Signed Candidate
 
-# The workflow lives on main after review, but builds the selected source branch.
+# Explicit signed candidate build, isolated from main and normal smoke CI.
+# Only this dedicated branch and workflow file can start it; source commit is pinned.
 on:
-  workflow_dispatch:
-    inputs:
-      edition:
-        description: "APK edition (ARM64)"
-        type: choice
-        options: [lite, full, both]
-        default: lite
-      mode:
-        description: "smoke: compile only; test: real API, temporary key; signed: real API, your key"
-        type: choice
-        options: [smoke, test, signed]
-        default: smoke
-      source_branch:
-        description: "DoctorGram source"
-        type: choice
-        options: [codex/doctorgram-motion, main]
-        default: codex/doctorgram-motion
-  # Run a secret-free Full smoke build on this isolated CI branch.
   push:
-    branches: [ci/doctorgram-full-smoke]
+    branches: [ci/doctorgram-signed-candidate]
     paths: ['.github/workflows/android-build.yml']
 
 permissions:
   contents: read
 
 concurrency:
-  group: doctorgram-apk-${{ github.ref }}-${{ inputs.source_branch || 'codex/doctorgram-motion' }}
+  group: doctorgram-signed-candidate
   cancel-in-progress: false
 
 jobs:
   build:
-    # Secret-backed manual builds are intended only for the reviewed workflow on main.
-    if: github.event_name == 'push' || github.ref == 'refs/heads/main'
+    # Dedicated owner-authorized signed candidate; never run on PRs or main.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/ci/doctorgram-signed-candidate' && github.event.head_commit.message == 'Build signed DoctorGram Full candidate'
     name: APK (${{ matrix.edition }}, arm64)
     runs-on: ubuntu-24.04
     timeout-minutes: 180
@@ -42,10 +25,10 @@ jobs:
       fail-fast: false
       max-parallel: 1
       matrix:
-        edition: ${{ fromJSON(inputs.edition == 'both' && '["lite","full"]' || (github.event_name == 'push' || inputs.edition == 'full') && '["full"]' || '["lite"]') }}
+        edition: [full]
     env:
       EDITION: ${{ matrix.edition }}
-      BUILD_MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || 'smoke' }}
+      BUILD_MODE: signed
       CMAKE_BUILD_PARALLEL_LEVEL: '2'
       GRADLE_OPTS: '-Dorg.gradle.daemon=false'
     steps:
@@ -68,7 +51,7 @@ jobs:
       - name: Checkout DoctorGram sources and submodules
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6 (Node 24)
         with:
-          ref: ${{ github.event_name == 'push' && 'ddc73c03c7280e2cdc6388d56b3e1c943577ea26' || inputs.source_branch == 'main' && 'main' || 'codex/doctorgram-motion' }}
+          ref: ddc73c03c7280e2cdc6388d56b3e1c943577ea26
           fetch-depth: 1
           submodules: recursive
           lfs: true
@@ -215,13 +198,13 @@ jobs:
       - name: Prepare API configuration and APK signing
         shell: bash
         env:
-          TELEGRAM_APP_ID: ${{ github.event_name == 'workflow_dispatch' && inputs.mode != 'smoke' && secrets.TELEGRAM_APP_ID || '' }}
-          TELEGRAM_APP_HASH: ${{ github.event_name == 'workflow_dispatch' && inputs.mode != 'smoke' && secrets.TELEGRAM_APP_HASH || '' }}
-          MAPS_V2_API: ${{ github.event_name == 'workflow_dispatch' && inputs.mode != 'smoke' && secrets.MAPS_V2_API || '' }}
-          ANDROID_KEYSTORE_BASE64: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'signed' && secrets.ANDROID_KEYSTORE_BASE64 || '' }}
-          ANDROID_KEYSTORE_PASSWORD: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'signed' && secrets.ANDROID_KEYSTORE_PASSWORD || '' }}
-          ANDROID_KEY_ALIAS: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'signed' && secrets.ANDROID_KEY_ALIAS || '' }}
-          ANDROID_KEY_PASSWORD: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'signed' && secrets.ANDROID_KEY_PASSWORD || '' }}
+          TELEGRAM_APP_ID: ${{ secrets.TELEGRAM_APP_ID }}
+          TELEGRAM_APP_HASH: ${{ secrets.TELEGRAM_APP_HASH }}
+          MAPS_V2_API: ${{ secrets.MAPS_V2_API }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           set -euo pipefail
           umask 077
@@ -331,7 +314,7 @@ jobs:
             find TMessagesProj/build/outputs/apk -type f -name '*.apk' -print || true
             exit 1
           fi
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "${apks[0]}"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "${apks[0]}"
           if [[ "$GITHUB_EVENT_NAME" == push ]]; then
             badging="$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "${apks[0]}")"
             grep -q "^package: name='com.doctorgram.app'" <<< "$badging"
