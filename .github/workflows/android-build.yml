@@ -17,7 +17,7 @@ concurrency:
 jobs:
   build:
     # Dedicated owner-authorized signed candidate; never run on PRs or main.
-    if: github.event_name == 'push' && github.ref == 'refs/heads/ci/doctorgram-signed-candidate' && github.event.head_commit.message == 'Build signed DoctorGram Full candidate'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/ci/doctorgram-signed-candidate' && github.event.head_commit.message == 'Build signed DoctorGram Full candidate after key preflight'
     name: APK (${{ matrix.edition }}, arm64)
     runs-on: ubuntu-24.04
     timeout-minutes: 180
@@ -204,7 +204,8 @@ jobs:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          # This candidate was preflighted: the store password also unlocks the private key.
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
           set -euo pipefail
           umask 077
