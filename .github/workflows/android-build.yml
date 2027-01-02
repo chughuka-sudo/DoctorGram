@@ -19,9 +19,9 @@ on:
         type: choice
         options: [codex/doctorgram-motion, main]
         default: codex/doctorgram-motion
-  # Run a secret-free Lite smoke build on each CI workflow change.
+  # Run a secret-free Full smoke build on this isolated CI branch.
   push:
-    branches: [ci/doctorgram-android-apk]
+    branches: [ci/doctorgram-full-smoke]
     paths: ['.github/workflows/android-build.yml']
 
 permissions:
@@ -42,7 +42,7 @@ jobs:
       fail-fast: false
       max-parallel: 1
       matrix:
-        edition: ${{ fromJSON(inputs.edition == 'both' && '["lite","full"]' || inputs.edition == 'full' && '["full"]' || '["lite"]') }}
+        edition: ${{ fromJSON(inputs.edition == 'both' && '["lite","full"]' || (github.event_name == 'push' || inputs.edition == 'full') && '["full"]' || '["lite"]') }}
     env:
       EDITION: ${{ matrix.edition }}
       BUILD_MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || 'smoke' }}
