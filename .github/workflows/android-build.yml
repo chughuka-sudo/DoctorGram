@@ -70,8 +70,17 @@ jobs:
                           fail("ANDROID_KEYSTORE_BASE64 is not a supported JKS/PKCS12 keystore"); return;
                       }
                       System.out.println("Keystore decoded and store password accepted.");
-                      if (!ks.isKeyEntry(alias)) fail("ANDROID_KEY_ALIAS does not identify a key entry in the keystore");
-                      System.out.println("Alias identifies a key entry.");
+                      if (!ks.entryInstanceOf(alias, KeyStore.PrivateKeyEntry.class)) {
+                          List<String> privateAliases = new ArrayList<>();
+                          for (String candidate : Collections.list(ks.aliases())) {
+                              if (ks.entryInstanceOf(candidate, KeyStore.PrivateKeyEntry.class)) privateAliases.add(candidate);
+                          }
+                          if (privateAliases.size() != 1) fail("Cannot auto-select alias: expected exactly one private signing key, found " + privateAliases.size());
+                          alias = privateAliases.get(0);
+                          System.out.println("Exactly one private signing key found; alias selected automatically without disclosure.");
+                      } else {
+                          System.out.println("Alias identifies a private signing key entry.");
+                      }
                       try {
                           Key key = ks.getKey(alias, keyPass);
                           if (!(key instanceof PrivateKey)) fail("ANDROID_KEY_ALIAS does not identify a private signing key");
