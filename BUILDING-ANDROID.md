@@ -25,8 +25,8 @@ It checks out the selected branch and recursive Git submodules.
    Download and extract the ZIP on Android. The artifact contains a signed APK with the
    edition, mode and source commit in its filename. Do not install smoke builds for login.
 
-The initial workflow commit starts one Lite smoke build from the Codex source branch
-without using repository secrets.
+Every change to the CI workflow on the CI branch starts a Lite smoke build from
+the Codex source branch without using repository secrets.
 
 ## Configure Telegram credentials (test or signed)
 
@@ -74,8 +74,16 @@ should not be used for distributed updates.
 
 ## Build configuration
 
-The workflow uses Java 17, Android SDK 37, build-tools 36.0.0, NDK 29.0.14206865,
-a compatible Android SDK CMake 4.x package, and Python 3.11 for Full. It invokes the
+The workflow uses Java 17, Android SDKs 37 and 36 (needed by dependency modules),
+build-tools 36.0.0, NDK 29.0.14206865, a compatible Android SDK CMake 4.x package,
+and Python 3.11 for Full. It reads the live SDK package catalog (channel 3) and
+selects the exact platform IDs, preferring `platforms;android-37.0` and
+`platforms;android-36.0` when available. It keeps numeric compileSdk 37 in the
+main app and baselineprofile. It also installs available 37.x build tools.
+If only the named Cinnamon Bun preview exists, the smoke job temporarily selects
+compileSdkPreview in its disposable checkout and labels the artifact preview;
+it does not edit the source branches or use real credentials in that mode.
+It invokes the
 repository Gradle wrapper (9.9.4 at the time of writing) and existing tasks:
 
 ```bash
