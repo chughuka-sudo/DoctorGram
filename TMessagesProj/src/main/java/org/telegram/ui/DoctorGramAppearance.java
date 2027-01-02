@@ -1,21 +1,63 @@
 package org.telegram.ui;
 
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.graphics.Color;
+
 import java.util.Locale;
+
+import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.AndroidUtilities;
-import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
+import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeBind;
+import org.telegram.ui.ActionBar.ThemeColors;
 
 public final class DoctorGramAppearance {
     private static final String AMOLED_KEY = "doctorgram_amoled_enabled_v1";
+    private static volatile Boolean amoledEnabled;
+
     private DoctorGramAppearance() {}
 
-    public static boolean isAmoledEnabled() {
-        return MessagesController.getGlobalMainSettings().getBoolean(AMOLED_KEY, false);
+    // Theme colors are queried during startup, before the account controller is ready.
+    static SharedPreferences settings() {
+        return ApplicationLoader.applicationContext.getSharedPreferences("mainconfig", Context.MODE_PRIVATE);
     }
 
-    public static void setAmoledEnabled(boolean enabled) {
-        MessagesController.getGlobalMainSettings().edit().putBoolean(AMOLED_KEY, enabled).apply();
+    // Built only for AMOLED users. Key names and their roles do not change with the theme.
+    private static final class AmoledColors {
+        static final int[] overrides = new int[Theme.colorsCount];
+
+        static {
+            for (int i = 0; i < overrides.length; i++) {
+                String name = ThemeColors.getStringName(i);
+                if (isAmoledBackgroundColorKey(name)) {
+                    overrides[i] = Color.BLACK;
+                } else if (isAmoledTextColorKey(name)) {
+                    overrides[i] = Color.WHITE;
+                }
+            }
+        }
+    }
+
+    public static int getAmoledOverride(int key) {
+        if (!isAmoledEnabled() || key < 0 || key >= AmoledColors.overrides.length) return 0;
+        return AmoledColors.overrides[key];
+    }
+
+    public static boolean isAmoledEnabled() {
+        Boolean enabled = amoledEnabled;
+        if (enabled != null) return enabled;
+        if (ApplicationLoader.applicationContext == null) return false;
+        synchronized (DoctorGramAppearance.class) {
+            if (amoledEnabled == null) amoledEnabled = settings().getBoolean(AMOLED_KEY, false);
+            return amoledEnabled;
+        }
+    }
+
+    public static synchronized void setAmoledEnabled(boolean enabled) {
+        settings().edit().putBoolean(AMOLED_KEY, enabled).apply();
+        amoledEnabled = enabled;
         AndroidUtilities.runOnUIThread(() -> {
             ThemeBind.updateAll();
             NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.needCheckSystemBarColors);
@@ -50,6 +92,8 @@ public final class DoctorGramAppearance {
     public static boolean isAmoledTextColorKey(String key) {
         if (key == null || key.isEmpty()) return false;
         String n = key.toLowerCase(Locale.US);
+        // This is the primary foreground on windowBackgroundWhite, including settings rows.
+        if (n.equals("windowbackgroundwhiteblacktext")) return true;
         if (n.contains("background") || n.contains("selection") || n.contains("cursor")
             || n.contains("selector") || n.contains("shadow") || n.contains("progress")
             || n.contains("icon") || n.contains("underline") || n.contains("border")

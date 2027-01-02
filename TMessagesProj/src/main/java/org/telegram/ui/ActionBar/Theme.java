@@ -8941,11 +8941,8 @@ public class Theme {
     }
 
     public static int getColor(int key, ResourcesProvider provider) {
-        if (org.telegram.ui.DoctorGramAppearance.isAmoledEnabled()) {
-            String colorName = ThemeColors.getStringName(key);
-            if (org.telegram.ui.DoctorGramAppearance.isAmoledBackgroundColorKey(colorName)) return Color.BLACK;
-            if (org.telegram.ui.DoctorGramAppearance.isAmoledTextColorKey(colorName)) return Color.WHITE;
-        }
+        final int amoled = org.telegram.ui.DoctorGramAppearance.getAmoledOverride(key);
+        if (amoled != 0) return amoled;
         if (key == key_divider && !resolvingDividerColor && ExteraConfig.getDividerStyle() != DividerStyle.LINE) {
             return 0x00ffffff;
         }
@@ -8974,11 +8971,8 @@ public class Theme {
     }
 
     public static int getColor(int key, boolean[] isDefault, boolean ignoreAnimation) {
-        if (org.telegram.ui.DoctorGramAppearance.isAmoledEnabled()) {
-            String colorName = ThemeColors.getStringName(key);
-            if (org.telegram.ui.DoctorGramAppearance.isAmoledBackgroundColorKey(colorName)) return Color.BLACK;
-            if (org.telegram.ui.DoctorGramAppearance.isAmoledTextColorKey(colorName)) return Color.WHITE;
-        }
+        final int amoled = org.telegram.ui.DoctorGramAppearance.getAmoledOverride(key);
+        if (amoled != 0) return amoled;
         if (SharedConfig.compactMode) {
             // compact mode swaps some message colors for its own keys, see getCompactColor
             final Integer compactColor = getCompactColor(key, null);

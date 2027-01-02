@@ -1,5 +1,6 @@
 package org.telegram.ui;
 
+import android.content.SharedPreferences;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.DashPathEffect;
@@ -23,7 +24,6 @@ import androidx.annotation.Nullable;
 import androidx.recyclerview.widget.RecyclerView;
 
 import org.telegram.messenger.AndroidUtilities;
-import org.telegram.messenger.MessagesController;
 import org.telegram.ui.ActionBar.MessageDrawable;
 import org.telegram.ui.Cells.ChatMessageCell;
 import org.telegram.ui.Cells.DialogCell;
@@ -47,6 +47,10 @@ public final class DrGramOutline {
     private static final Paint SURFACE_PAINT = new Paint(Paint.ANTI_ALIAS_FLAG);
     private static final Paint MESSAGE_PAINT = new Paint(Paint.ANTI_ALIAS_FLAG);
     private static final RectF MESSAGE_RECT = new RectF();
+    private static final Outline PROBE_OUTLINE = new Outline();
+    private static final Rect PROBE_RECT = new Rect();
+    private static float dashWidth;
+    private static PathEffect dashEffect;
 
     private static final int[] LINE_COLORS = {
             Color.WHITE, Color.rgb(80, 220, 255), Color.rgb(110, 150, 255), Color.rgb(255, 170, 80)
@@ -63,29 +67,55 @@ public final class DrGramOutline {
 
     private DrGramOutline() {}
 
+    // UI thread only. Refresh once per settings change, never per row or per frame.
+    private static final class Settings {
+        final boolean enabled;
+        final float thickness;
+        final int opacity;
+        final float radius;
+        final int colorIndex;
+        final boolean dashed;
+
+        Settings(SharedPreferences prefs) {
+            enabled = prefs.getBoolean(PREFERENCE_KEY, false);
+            thickness = Math.max(.5f, Math.min(4f, prefs.getFloat(THICKNESS_KEY, 1f)));
+            opacity = Math.max(10, Math.min(100, prefs.getInt(OPACITY_KEY, 88)));
+            radius = Math.max(0, Math.min(28f, prefs.getFloat(RADIUS_KEY, 10f)));
+            colorIndex = Math.max(0, Math.min(LINE_COLORS.length - 1, prefs.getInt(COLOR_KEY, 0)));
+            dashed = prefs.getBoolean(DASHED_KEY, false);
+        }
+    }
+
+    private static Settings settings;
+
+    private static Settings settings() {
+        if (settings == null) settings = new Settings(DoctorGramAppearance.settings());
+        return settings;
+    }
+
     public static boolean isEnabled() {
-        return MessagesController.getGlobalMainSettings().getBoolean(PREFERENCE_KEY, false);
+        return settings().enabled;
     }
 
     public static void setEnabled(boolean enabled) {
-        MessagesController.getGlobalMainSettings().edit().putBoolean(PREFERENCE_KEY, enabled).apply();
+        DoctorGramAppearance.settings().edit().putBoolean(PREFERENCE_KEY, enabled).apply();
         refreshAll();
     }
 
     public static float getThickness() {
-        return Math.max(.5f, Math.min(4f, MessagesController.getGlobalMainSettings().getFloat(THICKNESS_KEY, 1f)));
+        return settings().thickness;
     }
 
     public static int getOpacity() {
-        return Math.max(10, Math.min(100, MessagesController.getGlobalMainSettings().getInt(OPACITY_KEY, 88)));
+        return settings().opacity;
     }
 
     public static float getCornerRadius() {
-        return Math.max(0, Math.min(28f, MessagesController.getGlobalMainSettings().getFloat(RADIUS_KEY, 10f)));
+        return settings().radius;
     }
 
     public static int getColorIndex() {
-        return Math.max(0, Math.min(LINE_COLORS.length - 1, MessagesController.getGlobalMainSettings().getInt(COLOR_KEY, 0)));
+        return settings().colorIndex;
     }
 
     public static int getLineColor() {
@@ -93,11 +123,11 @@ public final class DrGramOutline {
     }
 
     public static boolean isDashed() {
-        return MessagesController.getGlobalMainSettings().getBoolean(DASHED_KEY, false);
+        return settings().dashed;
     }
 
     public static void setSettings(float thickness, int opacity, float radius, int colorIndex, boolean dashed) {
-        MessagesController.getGlobalMainSettings().edit()
+        DoctorGramAppearance.settings().edit()
                 .putFloat(THICKNESS_KEY, Math.max(.5f, Math.min(4f, thickness)))
                 .putInt(OPACITY_KEY, Math.max(10, Math.min(100, opacity)))
                 .putFloat(RADIUS_KEY, Math.max(0, Math.min(28f, radius)))
@@ -110,30 +140,38 @@ public final class DrGramOutline {
     public static void onFragmentVisible(View root) {
         if (root == null) return;
         ROOTS.put(root, Boolean.TRUE);
+        if (!isEnabled()) return;
         applyTree(root, root, 0);
-        watchRecyclerViews(root, 0);
         ViewTreeObserver observer = root.getViewTreeObserver();
         if (observer.isAlive()) {
             WeakReference<View> reference = new WeakReference<>(root);
             observer.addOnGlobalLayoutListener(new ViewTreeObserver.OnGlobalLayoutListener() {
                 @Override public void onGlobalLayout() {
-                    if (observer.isAlive()) observer.removeOnGlobalLayoutListener(this);
                     View target = reference.get();
-                    if (target != null) {
-                        applyTree(target, target, 0);
-                        watchRecyclerViews(target, 0);
-                    }
+                    if (target == null) return;
+                    target.getViewTreeObserver().removeOnGlobalLayoutListener(this);
+                    if (isEnabled()) applyTree(target, target, 0);
                 }
             });
         }
     }
 
     private static void refreshAll() {
+        settings = new Settings(DoctorGramAppearance.settings());
+        if (!settings.enabled) {
+            // Clear even detached or hidden views, which a visible-tree scan would miss.
+            for (View view : new ArrayList<>(OUTLINES.keySet())) {
+                removeOutline(view);
+            }
+            for (RecyclerView recycler : new ArrayList<>(WATCHED_RECYCLERS.keySet())) {
+                recycler.removeOnChildAttachStateChangeListener(WATCHED_RECYCLERS.get(recycler));
+            }
+            WATCHED_RECYCLERS.clear();
+        }
         ArrayList<View> roots = new ArrayList<>(ROOTS.keySet());
         for (View root : roots) {
             if (root != null) {
                 applyTree(root, root, 0);
-                watchRecyclerViews(root, 0);
                 root.invalidate();
             }
         }
@@ -141,9 +179,14 @@ public final class DrGramOutline {
 
     private static void applyTree(View view, View root, int depth) {
         if (view == null || depth > 20 || view.getVisibility() != View.VISIBLE) return;
-        if (view != root && isSurface(view)) attachOutline(view);
-        else removeOutline(view);
-        if (view instanceof RecyclerView) watchRecyclerView((RecyclerView) view);
+        if (view instanceof ChatMessageCell || view instanceof DialogCell) {
+            // These cells draw their own borders in their hardware display lists.
+            view.invalidate();
+        } else if (isEnabled()) {
+            if (view instanceof RecyclerView) watchRecyclerView((RecyclerView) view);
+            else if (view != root && isSurface(view)) attachOutline(view);
+            else removeOutline(view);
+        }
         if (view instanceof ViewGroup) {
             ViewGroup group = (ViewGroup) view;
             for (int i = 0; i < group.getChildCount(); i++) applyTree(group.getChildAt(i), root, depth + 1);
@@ -186,10 +229,7 @@ public final class DrGramOutline {
     }
 
     private static boolean isSurface(View view) {
-        if (!isEnabled() || view.getWidth() < AndroidUtilities.dp(12)
-                || view.getHeight() < AndroidUtilities.dp(12)
-                || view instanceof RecyclerView || view instanceof ChatMessageCell
-                || view instanceof DialogCell) {
+        if (view.getWidth() < AndroidUtilities.dp(12) || view.getHeight() < AndroidUtilities.dp(12)) {
             return false;
         }
         // A surface is eligible only when its owner supplies real shape geometry.
@@ -222,11 +262,9 @@ public final class DrGramOutline {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) {
             return false;
         }
-        Outline outline = new Outline();
-        Rect bounds = new Rect();
-        return populateOutline(view, outline)
-                && outline.getRect(bounds)
-                && outline.getRadius() >= 0f;
+        return populateOutline(view, PROBE_OUTLINE)
+                && PROBE_OUTLINE.getRect(PROBE_RECT)
+                && PROBE_OUTLINE.getRadius() >= 0f;
     }
 
     private static void attachOutline(View view) {
@@ -235,8 +273,7 @@ public final class DrGramOutline {
             drawable = new OutlineDrawable(view);
             OUTLINES.put(view, drawable);
             view.getOverlay().add(drawable);
-            OutlineDrawable tracked = drawable;
-            view.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> tracked.updateBounds());
+            view.addOnLayoutChangeListener(drawable);
         }
         drawable.updateBounds();
     }
@@ -244,42 +281,41 @@ public final class DrGramOutline {
     private static void removeOutline(View view) {
         OutlineDrawable drawable = OUTLINES.remove(view);
         if (drawable != null) {
+            view.removeOnLayoutChangeListener(drawable);
             view.getOverlay().remove(drawable);
             view.invalidate();
         }
     }
 
-    private static void watchRecyclerViews(View view, int depth) {
-        if (view == null || depth > 20 || view.getVisibility() != View.VISIBLE) return;
-        if (view instanceof RecyclerView) watchRecyclerView((RecyclerView) view);
-        if (view instanceof ViewGroup) {
-            ViewGroup group = (ViewGroup) view;
-            for (int i = 0; i < group.getChildCount(); i++) watchRecyclerViews(group.getChildAt(i), depth + 1);
+    private static final View.OnLayoutChangeListener FIRST_LAYOUT = new View.OnLayoutChangeListener() {
+        @Override public void onLayoutChange(View view, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
+            view.removeOnLayoutChangeListener(this);
+            if (isEnabled()) applyTree(view, null, 0);
         }
-    }
+    };
+
+    private static final RecyclerView.OnChildAttachStateChangeListener CHILD_LISTENER =
+            new RecyclerView.OnChildAttachStateChangeListener() {
+        @Override public void onChildViewAttachedToWindow(@NonNull View child) {
+            if (!isEnabled()) return;
+            if (child.isLaidOut() && !child.isLayoutRequested()) {
+                applyTree(child, null, 0);
+            } else {
+                child.addOnLayoutChangeListener(FIRST_LAYOUT);
+            }
+        }
+
+        @Override public void onChildViewDetachedFromWindow(@NonNull View child) {
+            child.removeOnLayoutChangeListener(FIRST_LAYOUT);
+            removeTreeOutlines(child, 0);
+        }
+    };
 
     private static void watchRecyclerView(RecyclerView recyclerView) {
-        if (WATCHED_RECYCLERS.containsKey(recyclerView)) return;
-        WeakReference<RecyclerView> reference = new WeakReference<>(recyclerView);
-        RecyclerView.OnChildAttachStateChangeListener listener = new RecyclerView.OnChildAttachStateChangeListener() {
-            @Override public void onChildViewAttachedToWindow(@NonNull View child) {
-                RecyclerView target = reference.get();
-                if (target != null) {
-                    applyTree(child, null, 0);
-                    watchRecyclerViews(child, 0);
-                }
-            }
-            @Override public void onChildViewDetachedFromWindow(@NonNull View child) {
-                removeTreeOutlines(child, 0);
-            }
-        };
-        WATCHED_RECYCLERS.put(recyclerView, listener);
-        recyclerView.addOnChildAttachStateChangeListener(listener);
-        for (int i = 0; i < recyclerView.getChildCount(); i++) {
-            View child = recyclerView.getChildAt(i);
-            applyTree(child, null, 0);
-            watchRecyclerViews(child, 0);
+        if (WATCHED_RECYCLERS.put(recyclerView, CHILD_LISTENER) == null) {
+            recyclerView.addOnChildAttachStateChangeListener(CHILD_LISTENER);
         }
+        // applyTree already visits existing children in this same pass.
     }
 
     private static void removeTreeOutlines(View view, int depth) {
@@ -294,7 +330,11 @@ public final class DrGramOutline {
     private static PathEffect getPathEffect() {
         if (!isDashed()) return null;
         float width = AndroidUtilities.dp(getThickness());
-        return new DashPathEffect(new float[] { width * 4f, width * 2.5f }, 0f);
+        if (dashEffect == null || dashWidth != width) {
+            dashWidth = width;
+            dashEffect = new DashPathEffect(new float[] { width * 4f, width * 2.5f }, 0f);
+        }
+        return dashEffect;
     }
 
     private static void configurePaint(Paint paint, float alpha) {
@@ -325,19 +365,22 @@ public final class DrGramOutline {
         canvas.drawRoundRect(MESSAGE_RECT, corner, corner, SURFACE_PAINT);
     }
 
-    private static final class OutlineDrawable extends Drawable {
+    private static final class OutlineDrawable extends Drawable implements View.OnLayoutChangeListener {
         private final WeakReference<View> target;
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Path path = new Path();
         private final Rect rect = new Rect();
         private final Outline shape = new Outline();
-        private boolean shapeValid;
 
         OutlineDrawable(View view) {
             target = new WeakReference<>(view);
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeJoin(Paint.Join.ROUND);
             paint.setStrokeCap(Paint.Cap.ROUND);
+        }
+
+        @Override
+        public void onLayoutChange(View view, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
             updateBounds();
         }
 
@@ -345,7 +388,6 @@ public final class DrGramOutline {
             View view = target.get();
             if (view == null) return;
             setBounds(0, 0, Math.max(0, view.getWidth()), Math.max(0, view.getHeight()));
-            shapeValid = resolvePath(view);
             invalidateSelf();
         }
 
@@ -387,8 +429,7 @@ public final class DrGramOutline {
 
             // Resolve again while drawing so drawable/provider geometry changes are followed
             // even when a view keeps the same measured size.
-            shapeValid = resolvePath(view);
-            if (!shapeValid || path.isEmpty()) return;
+            if (!resolvePath(view)) return;
 
             Rect bounds = getBounds();
             if (bounds.width() <= 0 || bounds.height() <= 0) return;
