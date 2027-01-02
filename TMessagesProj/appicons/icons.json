@@ -6,9 +6,12 @@
       "resource": "ic_launcher",
       "component": "DefaultIcon",
       "titleRes": "AppIconDefault",
-      "monochrome": "@drawable/ic_monochrome_ayu",
+      "monochrome": "@drawable/ic_monochrome_doctorgram",
       "round": true,
-      "author": "AyuGram"
+      "background": "@color/doctorgram_icon_background",
+      "foreground": "@drawable/doctorgram_icon_foreground",
+      "legacy": false,
+      "authorName": "DoctorGram"
     },
     {
       "id": "monet",

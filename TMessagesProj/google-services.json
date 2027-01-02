@@ -1,102 +1,45 @@
 {
   "project_info": {
-    "project_number": "241188506271",
-    "project_id": "ayugram-c6a31",
-    "storage_bucket": "ayugram-c6a31.appspot.com"
+    "project_number": "901400800539",
+    "project_id": "doctorgram-1f714",
+    "storage_bucket": "doctorgram-1f714.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:241188506271:android:2886f3d7ee90b82c7fb0aa",
+        "mobilesdk_app_id": "1:901400800539:android:cd68aa03e571e845fa37be",
         "android_client_info": {
-          "package_name": "com.radolyn.ayugram"
+          "package_name": "com.doctorgram.app"
         }
       },
-      "oauth_client": [
-        {
-          "client_id": "241188506271-qa0vj8retq732m23dgurh852nrr7h8o6.apps.googleusercontent.com",
-          "client_type": 1,
-          "android_info": {
-            "package_name": "com.radolyn.ayugram",
-            "certificate_hash": "f27d68285b107eb06cf14c74bb866368f1fbdc7f"
-          }
-        },
-        {
-          "client_id": "241188506271-3n5ru8fm0kn3ujr5tphajrtpu076dqa7.apps.googleusercontent.com",
-          "client_type": 3
-        }
-      ],
+      "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyAzki2--tsG2w92-f842qRmY7UfhLO9sg8"
+          "current_key": "AIzaSyBVKlV-PUrTsduYn8ZHL1_EIUJzp_H3n88"
         }
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": [
-            {
-              "client_id": "241188506271-3n5ru8fm0kn3ujr5tphajrtpu076dqa7.apps.googleusercontent.com",
-              "client_type": 3
-            }
-          ]
+          "other_platform_oauth_client": []
         }
       }
     },
     {
       "client_info": {
-        "mobilesdk_app_id": "1:241188506271:android:b43c36604ddd027a7fb0aa",
+        "mobilesdk_app_id": "1:901400800539:android:f2944abd8c0ad9b2fa37be",
         "android_client_info": {
-          "package_name": "org.telegram.messenger"
+          "package_name": "com.doctorgram.app.web"
         }
       },
-      "oauth_client": [
-        {
-          "client_id": "241188506271-3n5ru8fm0kn3ujr5tphajrtpu076dqa7.apps.googleusercontent.com",
-          "client_type": 3
-        }
-      ],
+      "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyAzki2--tsG2w92-f842qRmY7UfhLO9sg8"
+          "current_key": "AIzaSyBVKlV-PUrTsduYn8ZHL1_EIUJzp_H3n88"
         }
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": [
-            {
-              "client_id": "241188506271-3n5ru8fm0kn3ujr5tphajrtpu076dqa7.apps.googleusercontent.com",
-              "client_type": 3
-            }
-          ]
-        }
-      }
-    },
-    {
-      "client_info": {
-        "mobilesdk_app_id": "1:241188506271:android:43b406925f5216107fb0aa",
-        "android_client_info": {
-          "package_name": "org.telegram.messenger.web"
-        }
-      },
-      "oauth_client": [
-        {
-          "client_id": "241188506271-3n5ru8fm0kn3ujr5tphajrtpu076dqa7.apps.googleusercontent.com",
-          "client_type": 3
-        }
-      ],
-      "api_key": [
-        {
-          "current_key": "AIzaSyAzki2--tsG2w92-f842qRmY7UfhLO9sg8"
-        }
-      ],
-      "services": {
-        "appinvite_service": {
-          "other_platform_oauth_client": [
-            {
-              "client_id": "241188506271-3n5ru8fm0kn3ujr5tphajrtpu076dqa7.apps.googleusercontent.com",
-              "client_type": 3
-            }
-          ]
+          "other_platform_oauth_client": []
         }
       }
     }

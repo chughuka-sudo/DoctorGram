@@ -3,7 +3,7 @@
   <string name="DoctorGramQuickActions">Быстрые действия</string>
   <string name="DoctorGramMotion">Эффекты DoctorGram</string>
   <string name="DoctorGramMotionInfo">Нажмите звезду рядом с кнопкой нового сообщения или над стрелкой вниз в чате. На слабых устройствах и при экономии энергии дополнительные эффекты отключаются.</string>
-  <string name="AyuPreferences">Настройки AyuGram</string>
+  <string name="AyuPreferences">Настройки DoctorGram</string>
   <string name="AyuPreferencesInfo">Режим призрака, шпион, фильтры</string>
   <string name="DocsText">Документация</string>
   <string name="CategoryGeneral">Основные</string>
@@ -158,7 +158,7 @@
   <string name="SettingsBiggerWindow">Увеличить размер окна</string>
   <string name="SettingsIncreaseWebviewHeight">Увеличить высоту</string>
   <string name="SettingsIncreaseWebviewWidth">Увеличить ширину</string>
-  <string name="ExportDataTitle">Экспортировать базу данных AyuGram?</string>
+  <string name="ExportDataTitle">Экспортировать базу данных DoctorGram?</string>
   <string name="ExportDataDescription">Выберите версию совместимости, затем место для сохранения базы данных.</string>
   <string name="ExportDataConfirm">Выбрать место</string>
   <string name="ExportDataCancel">Нет, закрыть окно</string>
@@ -166,7 +166,7 @@
   <string name="ExportDataFailure">Не удалось экспортировать базу данных.</string>
   <string name="ExportDataCompatHeader">Версия совместимости</string>
   <string name="ImportDataNotFound">База данных отсутствует.</string>
-  <string name="ImportDataTitle">Импортировать базу данных AyuGram?</string>
+  <string name="ImportDataTitle">Импортировать базу данных DoctorGram?</string>
   <string name="ImportDataDescription">Выберите способ импорта, затем файл базы данных.</string>
   <string name="ImportDataConfirm">Выбрать файл</string>
   <string name="ImportDataCancel">Нет, закрыть окно</string>
@@ -282,8 +282,8 @@
   <string name="IconAyuTyan">AyuTyan</string>
   <string name="WALMode">Включить WAL-режим</string>
   <string name="PushNotificationCount">Кол-во FCM-уведомлений</string>
-  <string name="AyuAttachments">Папка вложений AyuGram</string>
-  <string name="AyuDatabase">База данных сообщений AyuGram</string>
+  <string name="AyuAttachments">Папка вложений DoctorGram</string>
+  <string name="AyuDatabase">База данных сообщений DoctorGram</string>
   <string name="TelegramCacheDatabase">База данных сообщений Telegram</string>
   <string name="ConfirmationsTitle">Подтверждения</string>
   <string name="StickerConfirmation">Для стикеров</string>
@@ -363,9 +363,9 @@
   <string name="SuggestGhostModeStoryText">Вы хотите включить **Режим призрака** перед просмотром истории?</string>
   <string name="SuggestGhostModeStoryActionTextYes">Да</string>
   <string name="SuggestGhostModeStoryActionTextNo">Нет</string>
-  <string name="FirstLaunchAlert">AyuGram - это **бесплатный** клиент, который следует скачивать только из официальных источников. Вы принимаете на себя **полную ответственность** за использование этого приложения со своим аккаунтом.</string>
+  <string name="FirstLaunchAlert">DoctorGram — независимый бесплатный клиент на основе AyuGram и exteraGram. Скачивайте его только из проверенных источников.</string>
   <string name="LocalPremiumAlert">С локальным Telegram Premium вы не получите увеличение лимитов и не сможете отправлять анимированные эмодзи. Другие пользователи не увидят ваш премиум статус и цвет цитат.</string>
-  <string name="ExteraChatsAlert">Не задавайте вопросы об **AyuGram** в чатах **exteraGram**. Если вам нужна помощь, спросите в официальном чате **AyuGram**.</string>
+  <string name="ExteraChatsAlert">По вопросам DoctorGram обращайтесь к сопровождающим DoctorGram, а не в официальные чаты AyuGram или exteraGram.</string>
   <string name="HideNextViewsDescriptionAyu">Скрывать мои просмотры всегда, пока режим призрака не будет выключен.</string>
   <string name="EnableGhostModeStories">Включить режим призрака</string>
   <string name="GhostModeIsActive">Режим призрака включён</string>
@@ -425,7 +425,7 @@
   <string name="SearchByIDResults">Найдено по ID</string>
   <string name="ContextCopyCallbackData">Скопировать callback-данные</string>
   <string name="RepeatMessage">Повторить сообщение</string>
-  <string name="RegisterURLScheme">Ассоциировать ссылки с AyuGram</string>
+  <string name="RegisterURLScheme">Ассоциировать ссылки с DoctorGram</string>
   <string name="SessionTerminated">Сессия **%1$s** завершена. Вы всё ещё можете просматривать кэш.</string>
   <string name="InvalidConnectionLayerNote">Необходимо перезайти в аккаунт из-за ошибки при обновлении.</string>
   <string name="LocalPremiumNotice">Вы используете **локальный** Telegram Premium.
@@ -437,7 +437,7 @@
   <string name="SupporterPopup">**{item}** поддержал(а) разработку **exteraGram** или **AyuGram** и получил(а) уникальный значок.</string>
   <string name="OfficialResourcePopup">**{item}** является официальным ресурсом **exteraGram** или **AyuGram**.</string>
   <string name="SessionInfoOfficialApp">Официальное приложение</string>
-  <string name="SettingsWatermark">AyuGram разрабатывается и поддерживается Radolyn Labs.</string>
+  <string name="SettingsWatermark">DoctorGram — независимая модификация на основе AyuGram (https://github.com/AyuGram/AyuGram4A) и exteraGram (https://github.com/exteraSquad/exteraGram). Не является официальным приложением этих проектов.</string>
   <string name="SettingsDescription">Просто клиент на базе exteraGram с запрещённым функционалом.</string>
   <string name="SecretMessageTecno">Телефоны от Tecno — лучшие.</string>
   <string name="SecretMessageXiaomiSuccess">У тебя хороший телефон.</string>
@@ -457,5 +457,5 @@
   <string name="UpdateAyuGram">Обновить AyuGram</string>
   <string name="UtilityRestartRequired">Приложение закроется через 5 секунд.</string>
   <string name="GesturesInfo">Двойное нажатие и свайпы по сообщениям</string>
-  <string name="CustomizationOtherSectionsInfo">Больше функций AyuGram можно найти в разделах выше.</string>
+  <string name="CustomizationOtherSectionsInfo">Больше функций DoctorGram можно найти в разделах выше.</string>
 </resources>

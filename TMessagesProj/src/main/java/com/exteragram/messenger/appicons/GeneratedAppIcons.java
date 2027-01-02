@@ -24,7 +24,7 @@ public final class GeneratedAppIcons {
 
     public static AppIcon[] create() {
         return new AppIcon[]{
-            AppIcon.of("default", "com.exteragram.messenger.DefaultIcon", "always", R.string.AppIconDefault, null, 0, null, 0, "AyuGram", null, R.mipmap.ic_launcher_background, false, R.mipmap.ic_launcher_foreground, R.drawable.ic_monochrome_ayu),
+            AppIcon.of("default", "com.exteragram.messenger.DefaultIcon", "always", R.string.AppIconDefault, null, 0, null, 0, null, "DoctorGram", R.color.doctorgram_icon_background, true, R.drawable.doctorgram_icon_foreground, R.drawable.ic_monochrome_doctorgram),
             AppIcon.of("monet", "com.exteragram.messenger.MonetIcon", "monet", R.string.AppIconMonet, null, 0, null, 0, "AyuGram", null, R.color.ic_background_monet, true, R.drawable.ic_foreground_monet_ayu, 0),
             AppIcon.of("ayugram_alt", "com.exteragram.messenger.AyuGramAlt", "always", R.string.IconAlternative, null, 0, null, 0, "AyuGram", null, R.mipmap.ic_launcher_ayualt_background, false, R.mipmap.ic_launcher_ayualt_foreground, R.drawable.ic_monochrome_ayu),
             AppIcon.of("ayugram_discord", "com.exteragram.messenger.AyuGramDiscord", "always", R.string.IconDiscord, null, 0, null, 0, "AyuGram", null, R.mipmap.ic_launcher_ayudiscord_background, false, R.mipmap.ic_launcher_ayudiscord_foreground, R.drawable.ic_monochrome_ayu),
