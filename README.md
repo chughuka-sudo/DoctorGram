@@ -1,13 +1,18 @@
-<p align="center">
-  <img src="TMessagesProj/src/main/res-appicons/mipmap-xxxhdpi/ic_launcher.webp" width="96" alt="AyuGram">
-</p>
+# DoctorGram
 
-<h1 align="center">AyuGram</h1>
+DoctorGram is an independent Android client based on [AyuGram](https://github.com/AyuGram/AyuGram4A)
+and [exteraGram](https://github.com/exteraSquad/exteraGram).
 
-<p align="center">
-  A third-party Telegram client for Android, built on
-  <a href="https://github.com/exteraSquad/exteraGram">exteraGram</a>.
-</p>
+## Quick actions and motion
+
+- Tap the sparkle beside **Compose** to search, open Saved Messages, view archived chats when available, or open Downloads.
+- In a regular chat, scroll up until the down arrow appears. The sparkle above it opens search, the date picker, and a shortcut to the beginning. It makes room for unread counters when two or more need attention.
+- Swipe between tabs to move the light along the navigation bar. Opening a chat briefly lights up its avatar.
+
+**AyuGram Preferences → Customization** has separate switches for **Quick actions** and **DoctorGram effects**.
+The buttons work without animation on low-end devices, in power saving mode, and when animations are disabled.
+
+## Upstream AyuGram resources
 
 <p align="center">
   <a href="https://t.me/AyuGram"><img src="https://img.shields.io/badge/Channel-Telegram-blue.svg" alt="Channel"></a>
@@ -17,7 +22,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-orange.svg" alt="License"></a>
 </p>
 
-## What it adds
+### Features inherited from AyuGram
 
 - Ghost Mode
 - Saves deleted messages & keeps messages' history
@@ -27,7 +32,7 @@
 - Local Telegram Premium
 - Disables ads
 
-Releases are published in [@ayugramreleases](https://t.me/ayugramreleases).
+Upstream AyuGram releases are published in [@ayugramreleases](https://t.me/ayugramreleases).
 
 ## Editions
 
@@ -52,7 +57,7 @@ ARM build. `beta` is a universal ARM build with beta naming.
 
 1. Clone the repository with its submodules:
    ```bash
-   git clone --recursive --shallow-submodules https://github.com/AyuGram/AyuGram4A.git
+   git clone --recursive --shallow-submodules https://github.com/chughuka-sudo/DoctorGram.git
    ```
    If you cloned without `--recursive`:
    ```bash
@@ -83,6 +88,14 @@ A `full` build compiles the plugins SDK from `plugins-pysdk/`.
 
 The plugin analyzer is a separate closed-source component. It is neither part of this repository nor
 bundled in the APK: the app offers to download it from the update channel and works without it.
+
+### Quick actions tests
+
+Run the panel tests on Robolectric with Android 15 after setting up the project.
+
+```bash
+./gradlew :TMessagesProj:testLiteArm64DebugUnitTest --tests org.telegram.ui.DoctorGramActionPanelTest
+```
 
 ## Translations
 
