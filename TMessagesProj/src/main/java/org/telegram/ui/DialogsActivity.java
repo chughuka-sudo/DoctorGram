@@ -547,6 +547,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     private boolean canShowStoryHint;
     private boolean storyHintShown;
     private FragmentFloatingButton floatingButton3;
+    private FragmentFloatingButton quickActionsButton;
+    private final DoctorGramMotion.Menu quickActionsMenu = new DoctorGramMotion.Menu();
     private FragmentFloatingButton floatingButtonStories;
     private ButtonWithCounterView addChatsToCommunityButton;
     private ChatActivityFadeView communityBottomFadeView;
@@ -3348,12 +3350,14 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             public void showActionMode(boolean animated, View extraView, View showingView, View[] hidingViews, boolean[] hideView, View translationView, int translation) {
                 super.showActionMode(animated, extraView, showingView, hidingViews, hideView, translationView, translation);
                 animatorActionModeVisible.setValue(true, animated);
+                updateFloatingButtonVisibility(animated);
             }
 
             @Override
             public void hideActionMode() {
                 super.hideActionMode();
                 animatorActionModeVisible.setValue(false, true);
+                updateFloatingButtonVisibility(true);
                 if (menuDrawable != null && getBackButton() != null
                         && !(getBackButton().getDrawable() instanceof MenuDrawable)) {
                     setBackButtonDrawable(menuDrawable);
@@ -5010,6 +5014,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
         floatingButton3 = new FragmentFloatingButton(context, resourceProvider);
         contentView.addView(floatingButton3, FragmentFloatingButton.createDefaultLayoutParams());
+        quickActionsButton = null;
+        syncQuickActionsButton();
         floatingButton3.setOnClickListener(v -> {
             if (parentLayout != null && parentLayout.isInPreviewMode()) {
                 finishPreviewFragment();
@@ -7470,6 +7476,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     @Override
     public void onResume() {
         super.onResume();
+        syncQuickActionsButton();
         LastSeenPill.markDialogsLifecycleRefresh(currentAccount);
         NotificationCenter.getGlobalInstance().postNotificationName(AyuConstants.LAST_SEEN_PILL_UPDATE, currentAccount, true);
         hideOnScrollTracker.reset();
@@ -7727,6 +7734,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
     @Override
     public void onPause() {
+        quickActionsMenu.dismiss();
         super.onPause();
         endListViews();
         if (storiesBulletin != null) {
@@ -9503,6 +9511,52 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         return false;
     }
 
+    private void syncQuickActionsButton() {
+        if (floatingButton3 == null || !(floatingButton3.getParent() instanceof FrameLayout host)) return;
+        final boolean enabled = !onlySelect && initialDialogsType == DIALOGS_TYPE_DEFAULT && folderId == 0
+                && communityId == 0 && searchString == null && !shouldHideDialogsFabBySetting()
+                && DoctorGramMotion.shortcutsEnabled();
+        if (!enabled && quickActionsButton != null) {
+            host.removeView(quickActionsButton);
+            quickActionsButton = null;
+        } else if (enabled && quickActionsButton == null) {
+            quickActionsButton = new FragmentFloatingButton(host.getContext(), resourceProvider, true);
+            quickActionsButton.setImageResource(R.drawable.doctorgram_spark);
+            quickActionsButton.setContentDescription(getString(R.string.DoctorGramQuickActions));
+            quickActionsButton.setOnClickListener(this::showQuickActions);
+            FrameLayout.LayoutParams lp = FragmentFloatingButton.createDefaultLayoutParams();
+            // The same bottom inset and gravity as Compose, including RTL and square FABs.
+            if (LocaleController.isRTL) lp.leftMargin += lp.width + dp(6);
+            else lp.rightMargin += lp.width + dp(6);
+            host.addView(quickActionsButton, host.indexOfChild(floatingButton3), lp);
+            quickActionsButton.setTranslationY(floatingButton3.getTranslationY());
+            quickActionsButton.setButtonVisible(floatingButton3.getButtonVisible() && !actionBar.isActionModeShowed(), false);
+        }
+    }
+
+    private void showQuickActions(View anchor) {
+        if (isPaused() || searching || inPreviewMode || hasRightFragment() || actionBar.isActionModeShowed()
+                || !anchor.isClickable() || fragmentSearchFieldWatcher == null || !isSupportSearch()) return;
+        ArrayList<DoctorGramMotion.Action> actions = new ArrayList<>(4);
+        actions.add(new DoctorGramMotion.Action(R.drawable.msg_search, getString(R.string.Search), searchItem::performClick));
+        actions.add(new DoctorGramMotion.Action(R.drawable.msg_saved, getString(R.string.SavedMessages), () -> {
+            Bundle args = new Bundle();
+            args.putLong("user_id", getUserConfig().getClientUserId());
+            if (getMessagesController().checkCanOpenChat(args, this)) {
+                presentFragment(new ChatActivity(args));
+            }
+        }));
+        if (com.exteragram.messenger.utils.chats.ChatUtils.getInstance(currentAccount).hasArchivedChats()) {
+            actions.add(new DoctorGramMotion.Action(R.drawable.msg_archive, getString(R.string.ArchivedChats),
+                    this::openArchivedChatsFromMainMenu));
+        }
+        actions.add(new DoctorGramMotion.Action(R.drawable.msg_download, getString(R.string.DownloadsTabs), () -> {
+            showSearch(true, true, true);
+            fragmentSearchFieldWatcher.toggleSearch(true);
+        }));
+        quickActionsMenu.show(anchor, actions.toArray(new DoctorGramMotion.Action[0]));
+    }
+
     private boolean shouldHideDialogsFabBySetting() {
         return ExteraConfig.getHideFloatingButton()
                 && initialDialogsType == DIALOGS_TYPE_DEFAULT;
@@ -9513,6 +9567,12 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
         if (floatingButton3 != null) {
             floatingButton3.setButtonVisible(isVisible, animated);
+        }
+        if (quickActionsButton != null) {
+            boolean show = isVisible && !actionBar.isActionModeShowed();
+            if (show != quickActionsButton.getButtonVisible()) {
+                quickActionsButton.setButtonVisible(show, animated && DoctorGramMotion.canAnimate(getContext()));
+            }
         }
         if (floatingButtonStories != null) {
             boolean storiesVisible = isVisible && !ExteraConfig.getHideStories();
@@ -9535,6 +9595,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
         if (floatingButton3 != null) {
             floatingButton3.setTranslationY(baseTranslationY);
+        }
+        if (quickActionsButton != null) {
+            quickActionsButton.setTranslationY(baseTranslationY);
         }
         if (floatingButtonStories != null) {
             floatingButtonStories.setTranslationY(baseTranslationY - dp(52));
@@ -15325,6 +15388,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     }
                     if (floatingButton3 != null) {
                         floatingButton3.updateColors();
+                    }
+                    if (quickActionsButton != null) {
+                        quickActionsButton.updateColors();
                     }
                     if (floatingButtonStories != null) {
                         floatingButtonStories.updateColors();

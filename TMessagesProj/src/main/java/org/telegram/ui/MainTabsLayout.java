@@ -7,8 +7,11 @@ import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
-import android.view.HapticFeedbackConstants;
 import android.graphics.Path;
+import android.graphics.RadialGradient;
+import android.graphics.RectF;
+import android.graphics.Shader;
+import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
@@ -387,14 +390,70 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
         invalidate();
     }
 
+    private final Paint trailPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint glowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final RectF indicatorBounds = new RectF();
+    private float trailProgress, trailStart, trailEnd, trailY;
+    private boolean trailEnabled;
 
+    // Driven by the pager, so a reversed or cancelled swipe unwinds the same
+    // path. Reuse its invalidations and never post our own animation frames.
+    void setNavigationTrail(@Nullable GlassTabView from, @Nullable GlassTabView to, float progress) {
+        if (from == null || to == null || from == to || !(progress > 0 && progress < 1)
+                || drawCustomSelector || !isShown()) {
+            trailProgress = 0;
+            return;
+        }
+        if (trailProgress == 0) {
+            trailEnabled = DoctorGramMotion.canAnimate(getContext());
+            if (trailEnabled) {
+                to.getBounds(indicatorBounds);
+                final int color = Theme.getColor(Theme.key_glass_tabSelected, resourcesProvider);
+                if (glowPaint.getShader() == null || trailPaint.getColor() != color) {
+                    trailPaint.setColor(color);
+                    glowPaint.setShader(new RadialGradient(0, 0, 1, color, color & 0x00ffffff, Shader.TileMode.CLAMP));
+                }
+            }
+        }
+        trailProgress = progress;
+        if (trailEnabled) {
+            trailStart = getCenterX(from);
+            trailEnd = getCenterX(to);
+            trailY = to.getY() + indicatorBounds.top + dp(2);
+        }
+    }
 
+    private void drawNavigationTrail(Canvas canvas) {
+        final float t = trailProgress;
+        final float light = (float) Math.sqrt(4f * t * (1f - t));
+        // The leading edge moves first. The tail catches up as the page settles.
+        final float head = lerp(trailStart, trailEnd, t * (2f - t));
+        final float tail = lerp(trailStart, trailEnd, t * t);
+        final float mid = (head + tail) * 0.5f;
+        final float radius = Math.abs(head - tail) * 0.5f + dp(3);
 
+        canvas.save();
+        canvas.clipRect(getPaddingLeft(), getPaddingTop(), getWidth() - getPaddingRight(), getHeight() - getPaddingBottom());
+        canvas.translate(mid, trailY);
+        canvas.scale(radius + dp(24), dp(24));
+        glowPaint.setAlpha((int) (76 * light));
+        canvas.drawCircle(0, 0, 1, glowPaint);
+        canvas.restore();
 
-
+        final int color = trailPaint.getColor();
+        final float stroke = AndroidUtilities.dpf2(1.25f);
+        trailPaint.setColor(Theme.multAlpha(color, 0.55f * light));
+        canvas.drawRoundRect(mid - radius, trailY - stroke, mid + radius, trailY + stroke, stroke, stroke, trailPaint);
+        trailPaint.setColor(Theme.multAlpha(color, light));
+        canvas.drawCircle(head, trailY, dp(2), trailPaint);
+        trailPaint.setColor(color);
+    }
 
     @Override
     protected void dispatchDraw(@NonNull Canvas canvas) {
+        if (trailEnabled && trailProgress > 0 && !drawCustomSelector) {
+            drawNavigationTrail(canvas);
+        }
         if (drawCustomSelector) {
             final float x = animatedLongSelectedViewCenterX + animatedLongSelectedViewOffsetX;
             final float sWidth = getInterpolatedWidthByX(x, this);

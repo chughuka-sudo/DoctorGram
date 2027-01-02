@@ -1057,16 +1057,28 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     public void selectTab(int position, boolean animated) {
         for (int a = 0; a < tabs.length; a++) {
             GlassTabView tab = tabs[a];
-            tab.setSelected(indexToPosition(a) == position, animated);
+            final boolean selected = indexToPosition(a) == position;
+            // A drag reports the same page on many consecutive frames. Only retarget
+            // the icon and indicator springs when the selected page actually changes.
+            if (!animated || tab.isTabSelected() != selected) {
+                tab.setSelected(selected, animated);
+            }
         }
     }
 
     public void setGestureSelectedOverride(float animatedPosition, boolean allow) {
+        final int current = viewPager.getCurrentPosition();
+        final int next = viewPager.getNextPosition();
+        GlassTabView from = null, to = null;
         for (int index = 0; index < tabs.length; index++) {
             final int position = indexToPosition(index);
             final float visibility = Math.max(0, 1f - Math.abs(position - animatedPosition));
             tabs[index].setGestureSelectedOverride(visibility, allow);
+            // Optional buttons can share a page index, e.g. Calls and Settings.
+            if (position == current && tabsView.isViewVisible(tabs[index])) from = tabs[index];
+            if (position == next && tabsView.isViewVisible(tabs[index])) to = tabs[index];
         }
+        tabsView.setNavigationTrail(from, to, viewPager.getNextPositionAlpha());
         tabsView.invalidate();
     }
 

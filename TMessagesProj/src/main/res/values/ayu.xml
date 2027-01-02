@@ -1,5 +1,8 @@
 <?xml version='1.0' encoding='UTF-8'?>
 <resources>
+  <string name="DoctorGramQuickActions">Quick actions</string>
+  <string name="DoctorGramMotion">DoctorGram effects</string>
+  <string name="DoctorGramMotionInfo">Tap the sparkle next to Compose or above the down arrow in a chat. Extra effects pause on low-end devices and in power saving mode.</string>
   <string name="AyuPreferences">AyuGram Preferences</string>
   <string name="AyuPreferencesInfo">Ghost Mode, Spy, Filters</string>
   <string name="DocsText">Documentation</string>

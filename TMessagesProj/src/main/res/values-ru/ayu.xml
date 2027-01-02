@@ -1,5 +1,8 @@
 <?xml version='1.0' encoding='UTF-8'?>
 <resources>
+  <string name="DoctorGramQuickActions">Быстрые действия</string>
+  <string name="DoctorGramMotion">Эффекты DoctorGram</string>
+  <string name="DoctorGramMotionInfo">Нажмите звезду рядом с кнопкой нового сообщения или над стрелкой вниз в чате. На слабых устройствах и при экономии энергии дополнительные эффекты отключаются.</string>
   <string name="AyuPreferences">Настройки AyuGram</string>
   <string name="AyuPreferencesInfo">Режим призрака, шпион, фильтры</string>
   <string name="DocsText">Документация</string>

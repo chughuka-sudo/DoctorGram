@@ -7875,7 +7875,7 @@ public class ChatActivity extends BaseFragment implements
             if (floatingDateView.getAlpha() == 0 || actionBar.isActionModeShowed() || isReport() || isFeedSearch()) {
                 return false;
             }
-            showDialog(AlertsCreator.createCalendarPickerDialog(getParentActivity(), 1375315200000L, this::jumpToDate, themeDelegate).create());
+            showChatDatePicker();
             return true;
         });
 
@@ -12225,12 +12225,7 @@ public class ChatActivity extends BaseFragment implements
                 if (searchItem != null) {
                     AndroidUtilities.hideKeyboard(searchItem.getSearchField());
                 }
-                showDialog(AlertsCreator.createCalendarPickerDialog(getParentActivity(), 1375315200000L, new MessagesStorage.IntCallback() {
-                    @Override
-                    public void run(int param) {
-                        jumpToDate(param);
-                    }
-                }, themeDelegate).create());
+                showChatDatePicker();
             });
             searchCalendarButton.setContentDescription(LocaleController.getString(R.string.JumpToDate));
 
@@ -12582,6 +12577,7 @@ public class ChatActivity extends BaseFragment implements
         }
         boolean visible = reactionsMentionCount > 0 && (chatMode == 0 || chatMode == MODE_SUGGESTIONS) && !disabledReactions();
         sideControlsButtonsLayout.showButton(ChatActivitySideControlsButtonsLayout.BUTTON_REACTIONS, visible, animated);
+        updateQuickActionsButton(animated);
         sideControlsButtonsLayout.setButtonCount(ChatActivitySideControlsButtonsLayout.BUTTON_REACTIONS, reactionsMentionCount, animated);
     }
 
@@ -12591,6 +12587,7 @@ public class ChatActivity extends BaseFragment implements
         }
         boolean visible = pollVotesMentionCount > 0 && (chatMode == 0 || chatMode == MODE_SUGGESTIONS);
         sideControlsButtonsLayout.showButton(ChatActivitySideControlsButtonsLayout.BUTTON_POLL_VOTES, visible, animated);
+        updateQuickActionsButton(animated);
         sideControlsButtonsLayout.setButtonCount(ChatActivitySideControlsButtonsLayout.BUTTON_POLL_VOTES, pollVotesMentionCount, animated);
     }
 
@@ -14301,6 +14298,12 @@ public class ChatActivity extends BaseFragment implements
         return groupedMessages;
     }
 
+    private void showChatDatePicker() {
+        if (getParentActivity() != null) {
+            showDialog(AlertsCreator.createCalendarPickerDialog(getParentActivity(), 1375315200000L, this::jumpToDate, themeDelegate).create());
+        }
+    }
+
     public void jumpToDate(int date) {
         if (messages.isEmpty()) {
             return;
@@ -15506,6 +15509,7 @@ public class ChatActivity extends BaseFragment implements
     }
 
     private QuickTilesMenu quickTilesMenu;
+    private final DoctorGramMotion.Menu quickActionsMenu = new DoctorGramMotion.Menu();
     private View quickAttachAnchor;
     private boolean openQuickCameraOnGrant;
     private Runnable quickAttachOnResume;
@@ -19880,6 +19884,44 @@ public class ChatActivity extends BaseFragment implements
         // [DICTATION] hidden while dictating (the growing field scrolls the list), without dropping what it returns to
         final boolean dictating = chatActivityEnterView != null && chatActivityEnterView.isDictationListening();
         sideControlsButtonsLayout.showButton(ChatActivitySideControlsButtonsLayout.BUTTON_PAGE_DOWN, show && !dictating, animated);
+        updateQuickActionsButton(animated);
+    }
+
+    private boolean canShowHistoryActions() {
+        return chatMode == MODE_DEFAULT && !isSecretChat() && !isThreadChat() && !isTopic
+            && !isComments && !isReport() && !isFeedSearch() && !UserObject.isReplyUser(currentUser)
+            && !isInsideContainer && !inBubbleMode && !isInPreviewMode()
+            && actionBar != null && !actionBar.isActionModeShowed() && !searching && searchItem != null
+            && DoctorGramMotion.shortcutsEnabled();
+    }
+
+    private void updateQuickActionsButton(boolean animated) {
+        if (sideControlsButtonsLayout == null) {
+            return;
+        }
+        // Keep the 300dp side rail clear for unread counters and attachment controls.
+        final int alerts = (sideControlsButtonsLayout.isButtonVisible(ChatActivitySideControlsButtonsLayout.BUTTON_MENTION) ? 1 : 0)
+            + (sideControlsButtonsLayout.isButtonVisible(ChatActivitySideControlsButtonsLayout.BUTTON_REACTIONS) ? 1 : 0)
+            + (sideControlsButtonsLayout.isButtonVisible(ChatActivitySideControlsButtonsLayout.BUTTON_POLL_VOTES) ? 1 : 0);
+        final boolean show = alerts < 2 && sideControlsButtonsLayout.isButtonVisible(ChatActivitySideControlsButtonsLayout.BUTTON_PAGE_DOWN)
+            && canShowHistoryActions();
+        final int id = ChatActivitySideControlsButtonsLayout.BUTTON_QUICK_ACTIONS;
+        if (show != sideControlsButtonsLayout.isButtonVisible(id)) {
+            sideControlsButtonsLayout.showButton(id, show, animated && DoctorGramMotion.canAnimate(sideControlsButtonsLayout.getContext()));
+        }
+    }
+
+    private void showHistoryActions(View anchor) {
+        if (!canShowHistoryActions() || getParentActivity() == null || isPaused() || messages.isEmpty()
+                || !sideControlsButtonsLayout.isButtonVisible(ChatActivitySideControlsButtonsLayout.BUTTON_QUICK_ACTIONS)) {
+            return;
+        }
+        quickActionsMenu.show(anchor,
+            new DoctorGramMotion.Action(R.drawable.msg_search, getString(R.string.Search),
+                () -> actionBar.getActionBarMenuOnItemClick().onItemClick(search)),
+            new DoctorGramMotion.Action(R.drawable.msg_calendar, getString(R.string.JumpToDate), this::showChatDatePicker),
+            new DoctorGramMotion.Action(R.drawable.msg_to_beginning, getString(R.string.ToBeginning),
+                () -> actionBar.getActionBarMenuOnItemClick().onItemClick(to_beginning)));
     }
 
     /** [DICTATION] listening started / stopped: the page-down button and the emoji suggestions wait for it. */
@@ -19900,6 +19942,7 @@ public class ChatActivity extends BaseFragment implements
         sideControlsButtonsLayout.showButton(ChatActivitySideControlsButtonsLayout.BUTTON_SEARCH_DOWN, show, animated);
         if (show) {
             sideControlsButtonsLayout.showButton(ChatActivitySideControlsButtonsLayout.BUTTON_PAGE_DOWN, false, animated);
+            updateQuickActionsButton(animated);
         }
 
         if (!show) {
@@ -19915,6 +19958,7 @@ public class ChatActivity extends BaseFragment implements
         }
 
         sideControlsButtonsLayout.showButton(ChatActivitySideControlsButtonsLayout.BUTTON_MENTION, show && !ChatObject.isMonoForum(currentChat), animated);
+        updateQuickActionsButton(animated);
         if (!show) {
             returnToMessageIdStack.clear();
         }
@@ -31713,6 +31757,10 @@ public class ChatActivity extends BaseFragment implements
     @Override
     public void onTransitionAnimationEnd(boolean isOpen, boolean backward) {
         super.onTransitionAnimationEnd(isOpen, backward);
+        if (isOpen && !backward && !isInPreviewMode() && !inBubbleMode && !isInsideContainer
+                && chatMode == MODE_DEFAULT && avatarContainer != null) {
+            DoctorGramHalo.play(avatarContainer.getAvatarImageView());
+        }
         if (isOpen) {
             if (backward) {
                 if (showPinBulletin && pinBulletin != null) {
@@ -34230,6 +34278,7 @@ public class ChatActivity extends BaseFragment implements
     @Override
     public void setInPreviewMode(boolean value) {
         super.setInPreviewMode(value);
+        updateQuickActionsButton(false);
         if (currentUser != null && audioCallIconItem != null) {
             TLGen_UserFull userFull = getMessagesController().getUserFull(currentUser.id);
             if (userFull != null && userFull.phone_calls_available) {
@@ -34320,6 +34369,7 @@ public class ChatActivity extends BaseFragment implements
     public void onResume() {
         super.onResume();
         ChatScreenshotExportBridge.onChatResumed(this);
+        updateQuickActionsButton(false);
         if (quickAttachOnResume != null) {
             Runnable action = quickAttachOnResume;
             quickAttachOnResume = null;
@@ -34578,6 +34628,7 @@ public class ChatActivity extends BaseFragment implements
 
     @Override
     public void onPause() {
+        quickActionsMenu.dismiss();
         if (quickTilesMenu != null) quickTilesMenu.dismiss(false);
         if (channelMembershipMenu != null) channelMembershipMenu.dismissImmediately();
         if (interactiveKeyboardDismissHelper != null) {
@@ -35266,6 +35317,7 @@ public class ChatActivity extends BaseFragment implements
             }
             bottomViewsVisibilityController.setViewVisible(MESSAGE_ACTION_CONTAINER, false, true);
             actionBar.hideActionMode();
+            updateQuickActionsButton(true);
             updateFeedTabBackButton();
         }
         cantDeleteMessagesCount = 0;
@@ -37263,6 +37315,7 @@ public class ChatActivity extends BaseFragment implements
         }
         updateFeedTabBackButton();
         closeMenu();
+        updateQuickActionsButton(true);
         chatLayoutManager.setCanScrollVertically(true);
         updatePinnedMessageView(true);
 
@@ -53069,6 +53122,8 @@ public class ChatActivity extends BaseFragment implements
     private void onSideControlButtonOnClick(int buttonId, View v) {
         if (buttonId == ChatActivitySideControlsButtonsLayout.BUTTON_PAGE_DOWN) {
             onPageDownClicked(false);
+        } else if (buttonId == ChatActivitySideControlsButtonsLayout.BUTTON_QUICK_ACTIONS) {
+            showHistoryActions(v);
         } else if (buttonId == ChatActivitySideControlsButtonsLayout.BUTTON_MENTION) {
             loadLastUnreadMention();
         } else if (buttonId == ChatActivitySideControlsButtonsLayout.BUTTON_REACTIONS) {

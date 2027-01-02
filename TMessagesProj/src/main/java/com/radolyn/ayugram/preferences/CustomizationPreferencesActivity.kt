@@ -59,6 +59,7 @@ import org.telegram.ui.Components.ColoredImageSpan
 import org.telegram.ui.Components.LayoutHelper
 import org.telegram.ui.Components.UItem
 import org.telegram.ui.Components.UniversalAdapter
+import org.telegram.ui.DoctorGramMotion
 import org.telegram.ui.LaunchActivity
 import org.telegram.ui.PeerColorActivity
 import org.telegram.ui.Stories.recorder.HintView2
@@ -88,7 +89,9 @@ class CustomizationPreferencesActivity : BasePreferencesActivity() {
         DISPLAY_GHOST_STATUS,
         DISABLE_ADS,
         DOCTORGRAM_OUTLINE,
-        DOCTORGRAM_AMOLED;
+        DOCTORGRAM_AMOLED,
+        DOCTORGRAM_ACTIONS,
+        DOCTORGRAM_EFFECTS;
 
         val id: Int = ordinal + 1
     }
@@ -163,6 +166,9 @@ class CustomizationPreferencesActivity : BasePreferencesActivity() {
 
     override fun fillItems(items: ArrayList<UItem>, adapter: UniversalAdapter) {
         items.add(UItem.asHeader(getString(R.string.CategoryCustomization)))
+        items.add(uCheck(ItemId.DOCTORGRAM_ACTIONS, getString(R.string.DoctorGramQuickActions), DoctorGramMotion.shortcutsEnabled(), linkAlias = "doctorGramQuickActions"))
+        items.add(uCheck(ItemId.DOCTORGRAM_EFFECTS, getString(R.string.DoctorGramMotion), DoctorGramMotion.effectsEnabled(), linkAlias = "doctorGramMotion"))
+        items.add(UItem.asShadow(getString(R.string.DoctorGramMotionInfo)))
         items.add(uCheck(ItemId.DOCTORGRAM_OUTLINE, getString(R.string.DoctorGramWhiteOutline), org.telegram.ui.DrGramOutline.isEnabled(), linkAlias = "doctorGramWhiteOutline"))
         items.add(uCheck(ItemId.DOCTORGRAM_AMOLED, getString(R.string.DoctorGramAmoled), org.telegram.ui.DoctorGramAppearance.isAmoledEnabled(), linkAlias = "doctorGramAmoled"))
         items.add(UItem.asShadow(getString(R.string.DoctorGramAppearanceInfo)))
@@ -299,6 +305,8 @@ class CustomizationPreferencesActivity : BasePreferencesActivity() {
                 NotificationCenter.getInstance(UserConfig.selectedAccount).postNotificationName(NotificationCenter.currentUserPremiumStatusChanged)
             }
             ItemId.DISABLE_ADS -> toggleBooleanSettingAndRefresh(item) { disableAds = it }
+            ItemId.DOCTORGRAM_ACTIONS -> toggleBooleanSettingAndRefresh(item) { DoctorGramMotion.setShortcutsEnabled(it) }
+            ItemId.DOCTORGRAM_EFFECTS -> toggleBooleanSettingAndRefresh(item) { DoctorGramMotion.setEffectsEnabled(it) }
             ItemId.DOCTORGRAM_OUTLINE -> toggleBooleanSettingAndRefresh(item) { org.telegram.ui.DrGramOutline.setEnabled(it) }
             ItemId.DOCTORGRAM_AMOLED -> toggleBooleanSettingAndRefresh(item) { org.telegram.ui.DoctorGramAppearance.setAmoledEnabled(it) }
             else -> {}
