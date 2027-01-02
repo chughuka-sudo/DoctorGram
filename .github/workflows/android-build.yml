@@ -85,7 +85,13 @@ jobs:
                           Key key = ks.getKey(alias, keyPass);
                           if (!(key instanceof PrivateKey)) fail("ANDROID_KEY_ALIAS does not identify a private signing key");
                       } catch (UnrecoverableKeyException ex) {
-                          fail("ANDROID_KEY_PASSWORD cannot unlock the private signing key");
+                          if (Arrays.equals(keyPass, storePass)) fail("ANDROID_KEY_PASSWORD cannot unlock the private signing key");
+                          try {
+                              if (!(ks.getKey(alias, storePass) instanceof PrivateKey)) fail("ANDROID_KEY_PASSWORD cannot unlock the private signing key");
+                              System.out.println("Store password also unlocks the private signing key.");
+                          } catch (UnrecoverableKeyException ex2) {
+                              fail("Neither supplied key password nor keystore password unlocks the private key");
+                          }
                       }
                       System.out.println("Signing preflight passed. No secret values printed or uploaded.");
                   } finally {
