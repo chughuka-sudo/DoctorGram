@@ -1,0 +1,356 @@
+name: DoctorGram APK
+
+# The workflow lives on main after review, but builds the selected source branch.
+on:
+  workflow_dispatch:
+    inputs:
+      edition:
+        description: "APK edition (ARM64)"
+        type: choice
+        options: [lite, full, both]
+        default: lite
+      mode:
+        description: "smoke: compile only; test: real API, temporary key; signed: real API, your key"
+        type: choice
+        options: [smoke, test, signed]
+        default: smoke
+      source_branch:
+        description: "DoctorGram source"
+        type: choice
+        options: [codex/doctorgram-motion, main]
+        default: codex/doctorgram-motion
+  # Run a secret-free Lite smoke build on each CI workflow change.
+  push:
+    branches: [ci/doctorgram-android-apk]
+    paths: ['.github/workflows/android-build.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: doctorgram-apk-${{ github.ref }}-${{ inputs.source_branch || 'codex/doctorgram-motion' }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    # Secret-backed manual builds are intended only for the reviewed workflow on main.
+    if: github.event_name == 'push' || github.ref == 'refs/heads/main'
+    name: APK (${{ matrix.edition }}, arm64)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        edition: ${{ fromJSON(inputs.edition == 'both' && '["lite","full"]' || inputs.edition == 'full' && '["full"]' || '["lite"]') }}
+    env:
+      EDITION: ${{ matrix.edition }}
+      BUILD_MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || 'smoke' }}
+      CMAKE_BUILD_PARALLEL_LEVEL: '2'
+      GRADLE_OPTS: '-Dorg.gradle.daemon=false'
+    steps:
+      - name: Free space for native Android build
+        shell: bash
+        run: |
+          set -euo pipefail
+          df -h /
+          # Disposable hosted runner: remove unrelated preinstalled SDKs.
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost
+          sdk="${ANDROID_HOME:?Android SDK is missing on the runner}"
+          if [[ -d "$sdk/ndk" ]]; then
+            for ndk in "$sdk"/ndk/*; do
+              [[ -d "$ndk" ]] || continue
+              [[ "$(basename "$ndk")" == 29.0.14206865 ]] || rm -rf "$ndk"
+            done
+          fi
+          df -h /
+
+      - name: Checkout DoctorGram sources and submodules
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6 (Node 24)
+        with:
+          ref: ${{ inputs.source_branch == 'main' && 'main' || 'codex/doctorgram-motion' }}
+          fetch-depth: 1
+          submodules: recursive
+          lfs: true
+          persist-credentials: false
+
+      - name: Check native dependencies
+        id: source
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f TMessagesProj_Modules/media/settings.gradle.kts
+          test -d TMessagesProj_Modules/jlatexmath/jlatexmath
+          for lib in libavcodec.a libcrypto.a libtgrust.a; do
+            test -s "TMessagesProj/jni/prebuild/lib/arm64-v8a/$lib"
+          done
+          git submodule status --recursive
+          echo "sha=$(git rev-parse --short=12 HEAD)" >> "$GITHUB_OUTPUT"
+          git log -1 --format='%h %s'
+          df -h /
+
+      - name: Set up Java 17
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5 (Node 24)
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Python 3.11 for Full
+        if: matrix.edition == 'full'
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6 (Node 24)
+        with:
+          python-version: '3.11'
+
+      - name: Install Android SDK, NDK and CMake
+        id: sdk
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          test -x "$sdkmanager"
+          # yes can exit on SIGPIPE after sdkmanager accepts the licenses.
+          set +o pipefail
+          yes | "$sdkmanager" --licenses > /dev/null
+          set -o pipefail
+          "$sdkmanager" --list --channel=3 --include_obsolete > "$RUNNER_TEMP/sdk-packages.txt"
+          # Extract actual installed/available package IDs, not display names.
+          awk -F'|' '{gsub(/^[ \t]+|[ \t]+$/, "", $1); if ($1 ~ /^(platforms|build-tools|ndk|cmake);/) print $1}' "$RUNNER_TEMP/sdk-packages.txt" | sort -u > "$RUNNER_TEMP/sdk-package-ids.txt"
+          catalog="$RUNNER_TEMP/sdk-package-ids.txt"
+          echo "Available API 36/37 and Cinnamon Bun platform IDs:"
+          grep -Ei '^platforms;android-(36|37|CinnamonBun)' "$catalog" || true
+          echo "Available CMake 4.x and NDK 29 package IDs:"
+          grep -E '^(cmake;4\.|ndk;29\.)' "$catalog" || true
+
+          has_package() { grep -Fxq -- "$1" "$catalog"; }
+          pick_platform() {
+            local api="$1"
+            local candidate
+            # Modern SDK repositories use a major.minor package ID.
+            for candidate in "platforms;android-$api.0" "platforms;android-$api"; do
+              if has_package "$candidate"; then
+                printf '%s\n' "$candidate"
+                return 0
+              fi
+            done
+            return 1
+          }
+
+          # Main app and baselineprofile use API 37. Media3, WebRTC and
+          # jlatexmath compile against API 36, so install both platforms.
+          if ! platform36="$(pick_platform 36)"; then
+            echo "::error::API 36 platform is absent in the SDK catalog"
+            exit 1
+          fi
+          sdk_variant="sdk37"
+          if ! platform37="$(pick_platform 37)"; then
+            # Do not silently downgrade the app to API 36. If only a named
+            # Android 17 preview is available, allow a compilation-only smoke
+            # build with a matching compileSdkPreview in the two API-37 modules.
+            platform37="$(grep -Ei '^platforms;android-CinnamonBun$' "$catalog" | head -n1 || true)"
+            if [[ -z "$platform37" ]]; then
+              echo "::error::No API 37.0, API 37 or recognized Cinnamon Bun preview platform is available"
+              exit 1
+            fi
+            if [[ "$BUILD_MODE" != smoke ]]; then
+              echo "::error::Only a preview Android 17 SDK is available; use smoke mode until the stable platform is available"
+              exit 1
+            fi
+            sdk_variant="sdk37-preview"
+          fi
+
+          cmake_pkg="$(grep -E '^cmake;4\.[0-9]+\.[0-9]+$' "$catalog" | sort -Vu | tail -n 1 || true)"
+          if [[ -z "$cmake_pkg" ]]; then
+            echo "::error::No compatible Android SDK CMake 4.x package found"
+            exit 1
+          fi
+          packages=("$platform36" "$platform37" "build-tools;36.0.0" "ndk;29.0.14206865" "$cmake_pkg")
+          for package in "${packages[@]}"; do
+            if ! has_package "$package"; then
+              echo "::error::Required Android SDK package not available: $package"
+              exit 1
+            fi
+          done
+          # Android 17 recommends 37.x build tools. Keep 36.0.0 too, as
+          # the source explicitly requests it and signature verification uses it.
+          tools37="$(grep -E '^build-tools;37\.[0-9]+\.[0-9]+$' "$catalog" | sort -Vu | tail -n1 || true)"
+          if [[ -n "$tools37" ]]; then packages+=("$tools37"); fi
+
+          printf 'Installing SDK packages: %s\n' "${packages[*]}"
+          "$sdkmanager" --install --channel=3 "${packages[@]}"
+          test -s "$ANDROID_HOME/platforms/${platform36#platforms;}/android.jar"
+          test -s "$ANDROID_HOME/platforms/${platform37#platforms;}/android.jar"
+
+          if [[ "$sdk_variant" == sdk37-preview ]]; then
+            # This changes only the disposable checkout used for the smoke
+            # job; neither source branch is modified. Match the installed SDK.
+            PREVIEW_CODENAME="${platform37#platforms;android-}" python3 - <<'PYSDK'
+          import os
+          import re
+          from pathlib import Path
+
+          codename = os.environ["PREVIEW_CODENAME"]
+          if not re.fullmatch(r"[A-Za-z][A-Za-z0-9]*", codename):
+              raise SystemExit("Unexpected preview SDK codename")
+          for file in ("TMessagesProj/build.gradle", "baselineprofile/build.gradle"):
+              path = Path(file)
+              source = path.read_text()
+              updated, count = re.subn(r"(?m)^(\s*)compileSdkVersion\s+37\s*$",
+                                       lambda m: m.group(1) + 'compileSdkPreview = "' + codename + '"',
+                                       source)
+              if count != 1:
+                  raise SystemExit(f"Cannot safely select preview SDK in {file}: found {count} API 37 settings")
+              path.write_text(updated)
+              print(f"Preview compilation only: {file}")
+          PYSDK
+          fi
+
+          printf 'sdk.dir=%s\ncmake.dir=%s/cmake/%s\n' "$ANDROID_HOME" "$ANDROID_HOME" "${cmake_pkg#cmake;}" > local.properties
+          if [[ "$EDITION" == full ]]; then
+            printf 'python.build=%s\n' "$(command -v python3.11)" >> local.properties
+          fi
+          echo "variant=$sdk_variant" >> "$GITHUB_OUTPUT"
+          echo "Android SDK platforms: $platform37, $platform36" >> "$GITHUB_STEP_SUMMARY"
+          df -h /
+
+      - name: Prepare API configuration and APK signing
+        shell: bash
+        env:
+          TELEGRAM_APP_ID: ${{ github.event_name == 'workflow_dispatch' && inputs.mode != 'smoke' && secrets.TELEGRAM_APP_ID || '' }}
+          TELEGRAM_APP_HASH: ${{ github.event_name == 'workflow_dispatch' && inputs.mode != 'smoke' && secrets.TELEGRAM_APP_HASH || '' }}
+          MAPS_V2_API: ${{ github.event_name == 'workflow_dispatch' && inputs.mode != 'smoke' && secrets.MAPS_V2_API || '' }}
+          ANDROID_KEYSTORE_BASE64: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'signed' && secrets.ANDROID_KEYSTORE_BASE64 || '' }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'signed' && secrets.ANDROID_KEYSTORE_PASSWORD || '' }}
+          ANDROID_KEY_ALIAS: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'signed' && secrets.ANDROID_KEY_ALIAS || '' }}
+          ANDROID_KEY_PASSWORD: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'signed' && secrets.ANDROID_KEY_PASSWORD || '' }}
+        run: |
+          set -euo pipefail
+          umask 077
+          python3 - <<'PY'
+          import base64
+          import os
+          import re
+          import secrets
+          import subprocess
+          from pathlib import Path
+
+          def require(name):
+              value = os.environ.get(name, "")
+              if not value:
+                  raise SystemExit(f"::error::Missing repository Actions secret: {name}")
+              return value
+
+          def java_property(value):
+              # java.util.Properties.load(InputStream) expects Latin-1/escapes.
+              out = []
+              for ch in value:
+                  code = ord(ch)
+                  if ch in "\\ :=#!":
+                      out.append("\\" + ch)
+                  elif code < 32 or code > 126:
+                      data = ch.encode("utf-16-be")
+                      out.extend("\\u" + data[i:i+2].hex() for i in range(0, len(data), 2))
+                  else:
+                      out.append(ch)
+              return "".join(out)
+
+          mode = os.environ["BUILD_MODE"]
+          if mode not in {"smoke", "test", "signed"}:
+              raise SystemExit("Unknown build mode")
+          if mode == "smoke":
+              # Intentionally invalid credentials: APK is for compilation testing only.
+              app_id = "2147483647"
+              app_hash = "0" * 32
+              maps = "not-configured"
+          else:
+              app_id = require("TELEGRAM_APP_ID")
+              app_hash = require("TELEGRAM_APP_HASH")
+              if not re.fullmatch(r"[1-9][0-9]{0,9}", app_id) or int(app_id) > 2147483647:
+                  raise SystemExit("::error::TELEGRAM_APP_ID must be a positive Java integer")
+              if not re.fullmatch(r"[0-9A-Fa-f]{32}", app_hash):
+                  raise SystemExit("::error::TELEGRAM_APP_HASH must be a 32-character hexadecimal string")
+              maps = os.environ.get("MAPS_V2_API") or "not-configured"
+
+          keystore = Path("TMessagesProj/config/exteraGram.jks")
+          keystore.parent.mkdir(parents=True, exist_ok=True)
+          if mode == "signed":
+              store_password = require("ANDROID_KEYSTORE_PASSWORD")
+              alias = require("ANDROID_KEY_ALIAS")
+              key_password = require("ANDROID_KEY_PASSWORD")
+              try:
+                  encoded = "".join(require("ANDROID_KEYSTORE_BASE64").split())
+                  keystore.write_bytes(base64.b64decode(encoded, validate=True))
+              except ValueError:
+                  raise SystemExit("::error::ANDROID_KEYSTORE_BASE64 must contain a valid base64-encoded keystore")
+              subprocess.run(["keytool", "-list", "-keystore", str(keystore),
+                              "-storepass:env", "ANDROID_KEYSTORE_PASSWORD",
+                              "-alias", alias], check=True, stdout=subprocess.DEVNULL)
+          else:
+              alias = "doctorgram-ci-test"
+              store_password = key_password = secrets.token_hex(24)
+              print(f"::add-mask::{store_password}", flush=True)
+              key_env = dict(os.environ, CI_KEY_PASSWORD=store_password)
+              subprocess.run(["keytool", "-genkeypair", "-noprompt", "-storetype", "JKS",
+                              "-keystore", str(keystore), "-alias", alias,
+                              "-storepass:env", "CI_KEY_PASSWORD", "-keypass:env", "CI_KEY_PASSWORD",
+                              "-keyalg", "RSA", "-keysize", "2048", "-validity", "10000",
+                              "-dname", "CN=DoctorGram temporary CI, O=DoctorGram"], check=True, env=key_env)
+
+          properties = {
+              "APP_ID": app_id,
+              "APP_HASH": '"' + app_hash + '"',
+              "MAPS_V2_API": maps,
+              "SIGNING_KEY_ALIAS": alias,
+              "SIGNING_KEY_PASSWORD": key_password,
+              "SIGNING_KEY_STORE_PASSWORD": store_password,
+          }
+          Path("API_KEYS").write_text("".join(f"{key}={java_property(value)}\n" for key, value in properties.items()), encoding="ascii")
+          print(f"Configuration prepared for {mode}; no key material is uploaded.")
+          PY
+
+      - name: Build ARM64 Debug APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x gradlew
+          ./gradlew ":TMessagesProj:assemble${EDITION^}Arm64Debug" \
+            --no-daemon --no-parallel --max-workers=2 --console=plain \
+            '-Dorg.gradle.jvmargs=-Xmx6g -Dfile.encoding=UTF-8 -XX:+UseParallelGC' \
+            '-Pkotlin.daemon.jvmargs=-Xmx2g'
+
+      - name: Verify and stage APK
+        shell: bash
+        env:
+          SOURCE_SHA: ${{ steps.source.outputs.sha }}
+          SDK_VARIANT: ${{ steps.sdk.outputs.variant }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          apks=(TMessagesProj/build/outputs/apk/"${EDITION}Arm64"/debug/*.apk)
+          if [[ ${#apks[@]} -ne 1 ]]; then
+            echo "::error::Expected exactly one ARM64 Debug APK, found ${#apks[@]}"
+            find TMessagesProj/build/outputs/apk -type f -name '*.apk' -print || true
+            exit 1
+          fi
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "${apks[0]}"
+          mkdir -p dist
+          cp "${apks[0]}" "dist/DoctorGram-${EDITION}-arm64-${BUILD_MODE}-${SDK_VARIANT}-${SOURCE_SHA}.apk"
+          ls -lh dist
+          if [[ "$BUILD_MODE" == smoke ]]; then
+            echo "Smoke APK: intentionally invalid Telegram API, not for login." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "APK built with configured Telegram API credentials." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          echo "Download the APK from this run's Artifacts section." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6 (Node 24)
+        with:
+          name: DoctorGram-${{ matrix.edition }}-arm64-${{ env.BUILD_MODE }}-${{ steps.sdk.outputs.variant }}-${{ steps.source.outputs.sha }}
+          path: dist/*.apk
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Remove temporary secrets
+        if: always()
+        shell: bash
+        run: rm -f API_KEYS TMessagesProj/config/exteraGram.jks local.properties
